@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Binance Scanner - Nến 1D Hôm Trước: Doji & Con Xoay</title>
+  <style>
+    :root {
+      --bg: #0b0e11;
+      --card: #181a20;
+      --border: #2b3139;
+      --text: #eaecef;
+      --muted: #848e9c;
+      --green: #0ecb81;
+      --red: #f6465d;
+      --yellow: #fcd535;
+      --blue: #38bdf8;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .container { max-width: 1120px; margin: 0 auto; }
+    h1 { font-size: 20px; margin: 0 0 6px; color: var(--yellow); }
+    .sub { font-size: 13px; color: var(--muted); margin-bottom: 16px; }
+    h2 { font-size: 16px; margin: 0; color: var(--text); }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: flex-end;
+      background: var(--card);
+      padding: 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    label { font-size: 12px; color: var(--muted); }
+    input, select {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+    input { width: 110px; }
+    select { width: 175px; }
+    button {
+      padding: 9px 15px;
+      border: none;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    .btn-start { background: var(--yellow); color: #000; }
+    .btn-stop { background: var(--red); color: #fff; }
+    .btn-sound { background: #2b3139; color: var(--text); }
+    .btn-clear { background: #2b3139; color: var(--muted); padding: 6px 12px; font-size: 12px; }
+    .btn-clear:hover { color: var(--text); }
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      background: var(--card);
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 760px;
+    }
+    th, td {
+      padding: 11px 13px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      font-size: 14px;
+    }
+    th { color: var(--muted); font-weight: 600; background: #1e2329; }
+    tr:last-child td { border-bottom: none; }
+    .tag-doji {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 4px;
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--blue);
+      font-weight: 700;
+      font-size: 12px;
+    }
+    .tag-spin {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 4px;
+      background: rgba(252, 213, 53, 0.16);
+      color: var(--yellow);
+      font-weight: 700;
+      font-size: 12px;
+    }
+    .up { color: var(--green); }
+    .down { color: var(--red); }
+    .muted { color: var(--muted); font-size: 12px; }
+    .time-col { color: var(--muted); font-size: 13px; white-space: nowrap; }
+    .history-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 24px;
+      margin-bottom: 10px;
+    }
+    a { color: var(--yellow); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .empty { text-align: center; padding: 28px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Scanner Nến 1D Hôm Trước: Doji & Con Xoay</h1>
+    <div class="sub">
+      Kiểm tra cây nến ngày (1D) đã đóng cửa gần nhất trên Binance Spot — ưu tiên Con xoay có giá mở cửa & đóng cửa sát nhau nhất lên trên.
+    </div>
+
+    <div class="controls">
+      <div class="field">
+        <label for="patternFilter">Loại nến muốn báo</label>
+        <select id="patternFilter">
+          <option value="BOTH" selected>Doji + Con xoay</option>
+          <option value="DOJI">Chỉ Doji</option>
+          <option value="SPINNING_TOP">Chỉ Con xoay</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="sortMode">Sắp xếp ưu tiên</label>
+        <select id="sortMode" onchange="resortCurrentResults()">
+          <option value="SPIN_FIRST_BODY" selected>Con xoay trước (thân nhỏ nhất)</option>
+          <option value="BODY_RATIO">Thân / Biên độ nhỏ nhất</option>
+          <option value="PRICE_DIFF">Chênh lệch Mở-Đóng nhỏ nhất</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="dojiMax">Thân Doji tối đa (%)</label>
+        <input id="dojiMax" type="number" step="1" min="1" max="30" value="10" />
+      </div>
+      <div class="field">
+        <label for="spinMax">Thân Con xoay tối đa (%)</label>
+        <input id="spinMax" type="number" step="1" min="5" max="50" value="30" />
+      </div>
+      <div class="field">
+        <label for="topN">Số coin quét (Top Vol)</label>
+        <input id="topN" type="number" step="10" min="10" max="350" value="120" />
+      </div>
+      <div class="field">
+        <label for="interval">Quét lại (phút)</label>
+        <input id="interval" type="number" min="1" value="10" />
+      </div>
+      <button id="toggleBtn" class="btn-start" onclick="toggleScan()">Bắt đầu quét</button>
+      <button id="soundBtn" class="btn-sound" onclick="toggleSound()">Âm thanh: BẬT</button>
+    </div>
+
+    <div class="status-bar">
+      <span id="statusText">Trạng thái: Đang dừng</span>
+      <span id="lastUpdate">Cập nhật lần cuối: --:--:--</span>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Cặp</th>
+            <th>Mẫu nến</th>
+            <th>Thân / Biên độ</th>
+            <th>Lệch Mở-Đóng</th>
+            <th>Mở / Đóng (1D)</th>
+            <th>Cao / Thấp (1D)</th>
+            <th>Biểu đồ</th>
+          </tr>
+        </thead>
+        <tbody id="resultBody">
+          <tr><td colspan="7" class="empty">Nhấn "Bắt đầu quét" để phân tích nến 1D ngày hôm trước...</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="history-header">
+      <h2 id="historyTitle">Lịch sử báo (0)</h2>
+      <button class="btn-clear" onclick="clearHistory()">Xóa lịch sử</button>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Thời gian báo</th>
+            <th>Ngày nến</th>
+            <th>Cặp</th>
+            <th>Mẫu nến</th>
+            <th>Thân nến</th>
+            <th>Biểu đồ</th>
+          </tr>
+        </thead>
+        <tbody id="historyBody">
+          <tr><td colspan="6" class="empty">Chưa có bản ghi nào trong lịch sử.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const TICKER_24H_API = "https://api.binance.com/api/v3/ticker/24hr";
+    const KLINES_API = "https://api.binance.com/api/v3/klines";
+    const STORAGE_KEY = "binance_1d_doji_spin_history_v1";
+
+    let timer = null;
+    let isRunning = false;
+    let soundEnabled = true;
+    let audioCtx = null;
+    let historyList = loadHistory();
+    let latestMatches = [];
+
+    function loadHistory() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const data = raw ? JSON.parse(raw) : [];
+        return Array.isArray(data) ? data : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveHistory() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(historyList.slice(0, 300)));
+      } catch {}
+    }
+
+    function formatNow() {
+      const d = new Date();
+      const pad = n => String(n).padStart(2, "0");
+      return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+
+    function formatCandleDate(openTimeMs) {
+      const d = new Date(openTimeMs);
+      const pad = n => String(n).padStart(2, "0");
+      return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+    }
+
+    function formatPriceDiff(diff) {
+      if (diff >= 10) return diff.toFixed(2);
+      if (diff >= 0.1) return diff.toFixed(4);
+      return diff.toPrecision(4);
+    }
+
+    function sortMatches(list, mode) {
+      const arr = [...list];
+      arr.sort((a, b) => {
+        if (mode === "SPIN_FIRST_BODY") {
+          // Ưu tiên SPINNING_TOP lên trước; trong cùng nhóm ưu tiên thân nến nhỏ nhất (Mở & Đóng gần nhất)
+          if (a.pattern !== b.pattern) {
+            return a.pattern === "SPINNING_TOP" ? -1 : 1;
+          }
+          if (a.bodyRatio !== b.bodyRatio) {
+            return a.bodyRatio - b.bodyRatio;
+          }
+          return a.bodyDiffPct - b.bodyDiffPct;
+        }
+        if (mode === "PRICE_DIFF") {
+          if (a.pattern !== b.pattern && document.getElementById("patternFilter").value === "BOTH") {
+            return a.pattern === "SPINNING_TOP" ? -1 : 1;
+          }
+          return a.bodyDiffPct - b.bodyDiffPct;
+        }
+        // BODY_RATIO
+        return a.bodyRatio - b.bodyRatio;
+      });
+      return arr;
+    }
+
+    function renderResultTable(matches) {
+      const tbody = document.getElementById("resultBody");
+      const topN = Math.min(350, Math.max(10, Number(document.getElementById("topN").value) || 120));
+
+      if (!matches.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="empty">Không tìm thấy cặp nào khớp điều kiện nến hôm trước trong Top ${topN}.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = matches.map(item => {
+        const base = item.symbol.replace("USDT", "");
+        const dirClass = item.close >= item.open ? "up" : "down";
+        const badge = item.pattern === "DOJI"
+          ? `<span class="tag-doji">DOJI</span>`
+          : `<span class="tag-spin">CON XOAY</span>`;
+        return `
+          <tr>
+            <td><strong>${item.symbol}</strong></td>
+            <td>${badge}</td>
+            <td>${item.bodyRatio.toFixed(1)}%</td>
+            <td>${formatPriceDiff(item.bodyDiff)} <span class="muted">(${item.bodyDiffPct.toFixed(2)}%)</span></td>
+            <td class="${dirClass}">${item.open} / ${item.close}</td>
+            <td>${item.high} / ${item.low}</td>
+            <td><a href="https://www.binance.com/vi/trade/${base}_USDT" target="_blank">Spot</a></td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function resortCurrentResults() {
+      if (!latestMatches.length) return;
+      const mode = document.getElementById("sortMode").value;
+      const sorted = sortMatches(latestMatches, mode);
+      renderResultTable(sorted);
+    }
+
+    function renderHistory() {
+      const tbody = document.getElementById("historyBody");
+      document.getElementById("historyTitle").textContent = `Lịch sử báo (${historyList.length})`;
+
+      if (!historyList.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="empty">Chưa có bản ghi nào trong lịch sử.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = historyList.map(item => {
+        const base = item.symbol.replace("USDT", "");
+        const badge = item.pattern === "DOJI"
+          ? `<span class="tag-doji">DOJI</span>`
+          : `<span class="tag-spin">CON XOAY</span>`;
+        return `
+          <tr>
+            <td class="time-col">${item.alertTime}</td>
+            <td class="time-col">${item.candleDate}</td>
+            <td><strong>${item.symbol}</strong></td>
+            <td>${badge}</td>
+            <td>${Number(item.bodyRatio).toFixed(1)}%</td>
+            <td><a href="https://www.binance.com/vi/trade/${base}_USDT" target="_blank">Mở Spot</a></td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function recordNewMatches(matches) {
+      const existingKeys = new Set(historyList.map(x => `${x.candleDate}|${x.symbol}|${x.pattern}`));
+      let added = 0;
+
+      for (const m of matches) {
+        const key = `${m.candleDate}|${m.symbol}|${m.pattern}`;
+        if (!existingKeys.has(key)) {
+          existingKeys.add(key);
+          historyList.unshift({
+            alertTime: formatNow(),
+            candleDate: m.candleDate,
+            symbol: m.symbol,
+            pattern: m.pattern,
+            bodyRatio: m.bodyRatio
+          });
+          added++;
+        }
+      }
+
+      if (added > 0) {
+        saveHistory();
+        renderHistory();
+      }
+      return added;
+    }
+
+    function clearHistory() {
+      historyList = [];
+      saveHistory();
+      renderHistory();
+    }
+
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+    }
+
+    function playBeep() {
+      if (!soundEnabled) return;
+      initAudio();
+      const now = audioCtx.currentTime;
+      [660, 880].forEach((freq, idx) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now + idx * 0.16);
+        gain.gain.setValueAtTime(0.16, now + idx * 0.16);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.16 + 0.14);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + idx * 0.16);
+        osc.stop(now + idx * 0.16 + 0.15);
+      });
+    }
+
+    function toggleSound() {
+      initAudio();
+      soundEnabled = !soundEnabled;
+      document.getElementById("soundBtn").textContent = soundEnabled ? "Âm thanh: BẬT" : "Âm thanh: TẮT";
+      if (soundEnabled) playBeep();
+    }
+
+    function toggleScan() {
+      initAudio();
+      const btn = document.getElementById("toggleBtn");
+      if (isRunning) {
+        clearInterval(timer);
+        isRunning = false;
+        btn.textContent = "Bắt đầu quét";
+        btn.className = "btn-start";
+        document.getElementById("statusText").textContent = "Trạng thái: Đã dừng";
+      } else {
+        isRunning = true;
+        btn.textContent = "Dừng quét";
+        btn.className = "btn-stop";
+        const mins = Math.max(1, Number(document.getElementById("interval").value) || 10);
+        runScan();
+        timer = setInterval(runScan, mins * 60 * 1000);
+      }
+    }
+
+    function classifyPrevCandle(kline, dojiMax, spinMax) {
+      const openTime = Number(kline[0]);
+      const open = parseFloat(kline[1]);
+      const high = parseFloat(kline[2]);
+      const low = parseFloat(kline[3]);
+      const close = parseFloat(kline[4]);
+
+      const range = high - low;
+      if (range <= 0 || open <= 0) return null;
+
+      const body = Math.abs(close - open);
+      const bodyRatio = (body / range) * 100;
+      const bodyDiff = body;
+      const bodyDiffPct = (body / open) * 100;
+      const upperShadow = high - Math.max(open, close);
+      const lowerShadow = Math.min(open, close) - low;
+      const upperRatio = (upperShadow / range) * 100;
+      const lowerRatio = (lowerShadow / range) * 100;
+
+      if (bodyRatio <= dojiMax) {
+        return {
+          pattern: "DOJI",
+          bodyRatio,
+          bodyDiff,
+          bodyDiffPct,
+          open,
+          close,
+          high,
+          low,
+          candleDate: formatCandleDate(openTime)
+        };
+      }
+
+      if (bodyRatio <= spinMax && upperRatio >= 18 && lowerRatio >= 18) {
+        return {
+          pattern: "SPINNING_TOP",
+          bodyRatio,
+          bodyDiff,
+          bodyDiffPct,
+          open,
+          close,
+          high,
+          low,
+          candleDate: formatCandleDate(openTime)
+        };
+      }
+
+      return null;
+    }
+
+    async function fetchWithConcurrency(items, workerFn, concurrency = 8) {
+      const results = [];
+      let index = 0;
+
+      async function runner() {
+        while (index < items.length) {
+          const currentIdx = index++;
+          try {
+            const res = await workerFn(items[currentIdx]);
+            if (res) results.push(res);
+          } catch {}
+        }
+      }
+
+      const workers = Array.from({ length: Math.min(concurrency, items.length) }, runner);
+      await Promise.all(workers);
+      return results;
+    }
+
+    async function runScan() {
+      const filterMode = document.getElementById("patternFilter").value;
+      const sortMode = document.getElementById("sortMode").value;
+      const dojiMax = Number(document.getElementById("dojiMax").value) || 10;
+      const spinMax = Number(document.getElementById("spinMax").value) || 30;
+      const topN = Math.min(350, Math.max(10, Number(document.getElementById("topN").value) || 120));
+
+      const statusEl = document.getElementById("statusText");
+
+      try {
+        statusEl.textContent = "Trạng thái: Đang lấy danh sách cặp USDT...";
+        const tickerRes = await fetch(TICKER_24H_API);
+        if (!tickerRes.ok) throw new Error("Không tải được danh sách ticker");
+        const tickers = await tickerRes.json();
+
+        const usdtSymbols = tickers
+          .filter(t => t.symbol && t.symbol.endsWith("USDT") && !t.symbol.includes("UP") && !t.symbol.includes("DOWN"))
+          .sort((a, b) => parseFloat(b.quoteVolume || 0) - parseFloat(a.quoteVolume || 0))
+          .slice(0, topN)
+          .map(t => t.symbol);
+
+        statusEl.textContent = `Trạng thái: Đang quét nến 1D của ${usdtSymbols.length} cặp...`;
+
+        const found = await fetchWithConcurrency(usdtSymbols, async (symbol) => {
+          const url = `${KLINES_API}?symbol=${symbol}&interval=1d&limit=3`;
+          const r = await fetch(url);
+          if (!r.ok) return null;
+          const klines = await r.json();
+          if (!Array.isArray(klines) || klines.length < 2) return null;
+
+          const prevKline = klines[klines.length - 2];
+          const info = classifyPrevCandle(prevKline, dojiMax, spinMax);
+          if (!info) return null;
+          if (filterMode !== "BOTH" && info.pattern !== filterMode) return null;
+
+          return { symbol, ...info };
+        }, 8);
+
+        latestMatches = sortMatches(found, sortMode);
+
+        const newlyRecorded = recordNewMatches(latestMatches);
+        if (newlyRecorded > 0) playBeep();
+
+        renderResultTable(latestMatches);
+
+        statusEl.textContent = `Trạng thái: Hoàn tất (Tìm thấy ${latestMatches.length} cặp, mới lưu ${newlyRecorded} bản ghi)`;
+        document.getElementById("lastUpdate").textContent = "Cập nhật lần cuối: " + new Date().toLocaleTimeString();
+      } catch (err) {
+        statusEl.textContent = "Lỗi: " + err.message;
+      }
+    }
+
+    renderHistory();
+  </script>
+</body>
+</html>
