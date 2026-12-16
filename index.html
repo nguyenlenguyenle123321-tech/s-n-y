@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Binance Scanner - Nến 1D Hôm Trước: Doji & Con Xoay</title>
+  <title>Binance Scanner - Nến 1D Hôm Trước: Con Xoay, Dragonfly & Doji</title>
   <style>
     :root {
       --bg: #0b0e11;
@@ -15,6 +15,7 @@
       --red: #f6465d;
       --yellow: #fcd535;
       --blue: #38bdf8;
+      --purple: #c084fc;
     }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body {
@@ -23,7 +24,7 @@
       background: var(--bg);
       color: var(--text);
     }
-    .container { max-width: 1120px; margin: 0 auto; }
+    .container { max-width: 1180px; margin: 0 auto; }
     h1 { font-size: 20px; margin: 0 0 6px; color: var(--yellow); }
     .sub { font-size: 13px; color: var(--muted); margin-bottom: 16px; }
     h2 { font-size: 16px; margin: 0; color: var(--text); }
@@ -48,8 +49,8 @@
       border-radius: 6px;
       font-size: 14px;
     }
-    input { width: 110px; }
-    select { width: 175px; }
+    input { width: 105px; }
+    select { width: 225px; }
     button {
       padding: 9px 15px;
       border: none;
@@ -82,7 +83,7 @@
     table {
       width: 100%;
       border-collapse: collapse;
-      min-width: 760px;
+      min-width: 860px;
     }
     th, td {
       padding: 11px 13px;
@@ -92,21 +93,30 @@
     }
     th { color: var(--muted); font-weight: 600; background: #1e2329; }
     tr:last-child td { border-bottom: none; }
-    .tag-doji {
-      display: inline-block;
-      padding: 3px 8px;
-      border-radius: 4px;
-      background: rgba(56, 189, 248, 0.16);
-      color: var(--blue);
-      font-weight: 700;
-      font-size: 12px;
-    }
     .tag-spin {
       display: inline-block;
       padding: 3px 8px;
       border-radius: 4px;
       background: rgba(252, 213, 53, 0.16);
       color: var(--yellow);
+      font-weight: 700;
+      font-size: 12px;
+    }
+    .tag-dragon {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 4px;
+      background: rgba(14, 203, 129, 0.16);
+      color: var(--green);
+      font-weight: 700;
+      font-size: 12px;
+    }
+    .tag-doji {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 4px;
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--blue);
       font-weight: 700;
       font-size: 12px;
     }
@@ -128,30 +138,32 @@
 </head>
 <body>
   <div class="container">
-    <h1>Scanner Nến 1D Hôm Trước: Doji & Con Xoay</h1>
+    <h1>Scanner Nến 1D Hôm Trước: Con Xoay, Dragonfly & Doji</h1>
     <div class="sub">
-      Kiểm tra cây nến ngày (1D) đã đóng cửa gần nhất trên Binance Spot — ưu tiên Con xoay có giá mở cửa & đóng cửa sát nhau nhất lên trên.
+      Ưu tiên 1: <strong>Con xoay</strong> (2 râu cân bằng + Mở/Đóng sát nhau nhất) &rarr; Ưu tiên 2: <strong>Dragonfly Doji</strong> (Mở/Đóng sát nhau nhất).
     </div>
 
     <div class="controls">
       <div class="field">
         <label for="patternFilter">Loại nến muốn báo</label>
-        <select id="patternFilter">
-          <option value="BOTH" selected>Doji + Con xoay</option>
-          <option value="DOJI">Chỉ Doji</option>
+        <select id="patternFilter" onchange="runScanIfActive()">
+          <option value="SPIN_DRAGON" selected>Con xoay + Dragonfly</option>
+          <option value="ALL">Tất cả (Con xoay + Dragonfly + Doji)</option>
           <option value="SPINNING_TOP">Chỉ Con xoay</option>
+          <option value="DRAGONFLY">Chỉ Dragonfly Doji</option>
+          <option value="DOJI">Chỉ Doji thường</option>
         </select>
       </div>
       <div class="field">
         <label for="sortMode">Sắp xếp ưu tiên</label>
         <select id="sortMode" onchange="resortCurrentResults()">
-          <option value="SPIN_FIRST_BODY" selected>Con xoay trước (thân nhỏ nhất)</option>
+          <option value="PRIORITY_DEFAULT" selected>Con xoay (cân râu + sát giá) &rarr; Dragonfly</option>
           <option value="BODY_RATIO">Thân / Biên độ nhỏ nhất</option>
           <option value="PRICE_DIFF">Chênh lệch Mở-Đóng nhỏ nhất</option>
         </select>
       </div>
       <div class="field">
-        <label for="dojiMax">Thân Doji tối đa (%)</label>
+        <label for="dojiMax">Thân Doji/Dragon tối đa (%)</label>
         <input id="dojiMax" type="number" step="1" min="1" max="30" value="10" />
       </div>
       <div class="field">
@@ -182,6 +194,7 @@
             <th>Cặp</th>
             <th>Mẫu nến</th>
             <th>Thân / Biên độ</th>
+            <th>Râu Trên / Dưới</th>
             <th>Lệch Mở-Đóng</th>
             <th>Mở / Đóng (1D)</th>
             <th>Cao / Thấp (1D)</th>
@@ -189,7 +202,7 @@
           </tr>
         </thead>
         <tbody id="resultBody">
-          <tr><td colspan="7" class="empty">Nhấn "Bắt đầu quét" để phân tích nến 1D ngày hôm trước...</td></tr>
+          <tr><td colspan="8" class="empty">Nhấn "Bắt đầu quét" để phân tích nến 1D ngày hôm trước...</td></tr>
         </tbody>
       </table>
     </div>
@@ -221,7 +234,7 @@
   <script>
     const TICKER_24H_API = "https://api.binance.com/api/v3/ticker/24hr";
     const KLINES_API = "https://api.binance.com/api/v3/klines";
-    const STORAGE_KEY = "binance_1d_doji_spin_history_v1";
+    const STORAGE_KEY = "binance_1d_spin_dragon_history_v1";
 
     let timer = null;
     let isRunning = false;
@@ -264,25 +277,47 @@
       return diff.toPrecision(4);
     }
 
+    function getPatternRank(pattern) {
+      if (pattern === "SPINNING_TOP") return 1;
+      if (pattern === "DRAGONFLY") return 2;
+      return 3; // DOJI
+    }
+
+    function getPatternBadge(pattern) {
+      if (pattern === "SPINNING_TOP") return `<span class="tag-spin">CON XOAY</span>`;
+      if (pattern === "DRAGONFLY") return `<span class="tag-dragon">DRAGONFLY</span>`;
+      return `<span class="tag-doji">DOJI</span>`;
+    }
+
     function sortMatches(list, mode) {
       const arr = [...list];
       arr.sort((a, b) => {
-        if (mode === "SPIN_FIRST_BODY") {
-          // Ưu tiên SPINNING_TOP lên trước; trong cùng nhóm ưu tiên thân nến nhỏ nhất (Mở & Đóng gần nhất)
-          if (a.pattern !== b.pattern) {
-            return a.pattern === "SPINNING_TOP" ? -1 : 1;
+        if (mode === "PRIORITY_DEFAULT") {
+          const rankA = getPatternRank(a.pattern);
+          const rankB = getPatternRank(b.pattern);
+          if (rankA !== rankB) return rankA - rankB;
+
+          if (a.pattern === "SPINNING_TOP") {
+            // Ưu tiên Con xoay có râu trên & dưới gần bằng nhau nhất + mở/đóng gần nhau nhất
+            const scoreA = a.shadowImbalance + a.bodyRatio * 1.5;
+            const scoreB = b.shadowImbalance + b.bodyRatio * 1.5;
+            if (Math.abs(scoreA - scoreB) > 0.01) return scoreA - scoreB;
+            return a.bodyDiffPct - b.bodyDiffPct;
           }
-          if (a.bodyRatio !== b.bodyRatio) {
-            return a.bodyRatio - b.bodyRatio;
+
+          if (a.pattern === "DRAGONFLY") {
+            // Kế đến Dragonfly: ưu tiên giá mở cửa và đóng cửa gần nhau nhất
+            if (Math.abs(a.bodyRatio - b.bodyRatio) > 0.01) return a.bodyRatio - b.bodyRatio;
+            return a.bodyDiffPct - b.bodyDiffPct;
           }
-          return a.bodyDiffPct - b.bodyDiffPct;
+
+          return a.bodyRatio - b.bodyRatio;
         }
+
         if (mode === "PRICE_DIFF") {
-          if (a.pattern !== b.pattern && document.getElementById("patternFilter").value === "BOTH") {
-            return a.pattern === "SPINNING_TOP" ? -1 : 1;
-          }
           return a.bodyDiffPct - b.bodyDiffPct;
         }
+
         // BODY_RATIO
         return a.bodyRatio - b.bodyRatio;
       });
@@ -294,21 +329,20 @@
       const topN = Math.min(350, Math.max(10, Number(document.getElementById("topN").value) || 120));
 
       if (!matches.length) {
-        tbody.innerHTML = `<tr><td colspan="7" class="empty">Không tìm thấy cặp nào khớp điều kiện nến hôm trước trong Top ${topN}.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" class="empty">Không tìm thấy cặp nào khớp điều kiện nến hôm trước trong Top ${topN}.</td></tr>`;
         return;
       }
 
       tbody.innerHTML = matches.map(item => {
         const base = item.symbol.replace("USDT", "");
         const dirClass = item.close >= item.open ? "up" : "down";
-        const badge = item.pattern === "DOJI"
-          ? `<span class="tag-doji">DOJI</span>`
-          : `<span class="tag-spin">CON XOAY</span>`;
+        const badge = getPatternBadge(item.pattern);
         return `
           <tr>
             <td><strong>${item.symbol}</strong></td>
             <td>${badge}</td>
             <td>${item.bodyRatio.toFixed(1)}%</td>
+            <td>${item.upperRatio.toFixed(0)}% / ${item.lowerRatio.toFixed(0)}% <span class="muted">(lệch ${item.shadowImbalance.toFixed(0)}%)</span></td>
             <td>${formatPriceDiff(item.bodyDiff)} <span class="muted">(${item.bodyDiffPct.toFixed(2)}%)</span></td>
             <td class="${dirClass}">${item.open} / ${item.close}</td>
             <td>${item.high} / ${item.low}</td>
@@ -325,6 +359,12 @@
       renderResultTable(sorted);
     }
 
+    function runScanIfActive() {
+      if (isRunning || latestMatches.length > 0) {
+        runScan();
+      }
+    }
+
     function renderHistory() {
       const tbody = document.getElementById("historyBody");
       document.getElementById("historyTitle").textContent = `Lịch sử báo (${historyList.length})`;
@@ -336,9 +376,7 @@
 
       tbody.innerHTML = historyList.map(item => {
         const base = item.symbol.replace("USDT", "");
-        const badge = item.pattern === "DOJI"
-          ? `<span class="tag-doji">DOJI</span>`
-          : `<span class="tag-spin">CON XOAY</span>`;
+        const badge = getPatternBadge(item.pattern);
         return `
           <tr>
             <td class="time-col">${item.alertTime}</td>
@@ -453,36 +491,46 @@
       const lowerShadow = Math.min(open, close) - low;
       const upperRatio = (upperShadow / range) * 100;
       const lowerRatio = (lowerShadow / range) * 100;
+      const shadowImbalance = Math.abs(upperRatio - lowerRatio);
 
-      if (bodyRatio <= dojiMax) {
-        return {
-          pattern: "DOJI",
-          bodyRatio,
-          bodyDiff,
-          bodyDiffPct,
-          open,
-          close,
-          high,
-          low,
-          candleDate: formatCandleDate(openTime)
-        };
+      const baseData = {
+        bodyRatio,
+        bodyDiff,
+        bodyDiffPct,
+        upperRatio,
+        lowerRatio,
+        shadowImbalance,
+        open,
+        close,
+        high,
+        low,
+        candleDate: formatCandleDate(openTime)
+      };
+
+      // 1. Dragonfly Doji: thân rất nhỏ, râu dưới dài (>= 55%), râu trên rất ngắn (<= 12%)
+      if (bodyRatio <= dojiMax && lowerRatio >= 55 && upperRatio <= 12) {
+        return { pattern: "DRAGONFLY", ...baseData };
       }
 
+      // 2. Con xoay (Spinning Top): thân nhỏ (<= spinMax), cả 2 râu đều rõ (>= 18%)
       if (bodyRatio <= spinMax && upperRatio >= 18 && lowerRatio >= 18) {
-        return {
-          pattern: "SPINNING_TOP",
-          bodyRatio,
-          bodyDiff,
-          bodyDiffPct,
-          open,
-          close,
-          high,
-          low,
-          candleDate: formatCandleDate(openTime)
-        };
+        return { pattern: "SPINNING_TOP", ...baseData };
+      }
+
+      // 3. Doji thường (các trường hợp thân <= dojiMax còn lại)
+      if (bodyRatio <= dojiMax) {
+        return { pattern: "DOJI", ...baseData };
       }
 
       return null;
+    }
+
+    function matchFilter(pattern, filterMode) {
+      if (filterMode === "ALL") return true;
+      if (filterMode === "SPIN_DRAGON") {
+        return pattern === "SPINNING_TOP" || pattern === "DRAGONFLY";
+      }
+      return pattern === filterMode;
     }
 
     async function fetchWithConcurrency(items, workerFn, concurrency = 8) {
@@ -537,7 +585,7 @@
           const prevKline = klines[klines.length - 2];
           const info = classifyPrevCandle(prevKline, dojiMax, spinMax);
           if (!info) return null;
-          if (filterMode !== "BOTH" && info.pattern !== filterMode) return null;
+          if (!matchFilter(info.pattern, filterMode)) return null;
 
           return { symbol, ...info };
         }, 8);
