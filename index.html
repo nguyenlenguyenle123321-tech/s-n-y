@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Binance Scanner - Nến 1D Hôm Trước: Con Xoay, Dragonfly & Doji</title>
+  <title>Binance Scanner - Nến 1D Hôm Trước: Con Xoay, Dragonfly & Pivot S</title>
   <style>
     :root {
       --bg: #0b0e11;
@@ -15,7 +15,6 @@
       --red: #f6465d;
       --yellow: #fcd535;
       --blue: #38bdf8;
-      --purple: #c084fc;
     }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body {
@@ -24,7 +23,7 @@
       background: var(--bg);
       color: var(--text);
     }
-    .container { max-width: 1180px; margin: 0 auto; }
+    .container { max-width: 1260px; margin: 0 auto; }
     h1 { font-size: 20px; margin: 0 0 6px; color: var(--yellow); }
     .sub { font-size: 13px; color: var(--muted); margin-bottom: 16px; }
     h2 { font-size: 16px; margin: 0; color: var(--text); }
@@ -50,7 +49,7 @@
       font-size: 14px;
     }
     input { width: 105px; }
-    select { width: 225px; }
+    select { width: 255px; }
     button {
       padding: 9px 15px;
       border: none;
@@ -83,7 +82,7 @@
     table {
       width: 100%;
       border-collapse: collapse;
-      min-width: 860px;
+      min-width: 980px;
     }
     th, td {
       padding: 11px 13px;
@@ -122,6 +121,7 @@
     }
     .up { color: var(--green); }
     .down { color: var(--red); }
+    .near-s { color: var(--green); font-weight: 600; }
     .muted { color: var(--muted); font-size: 12px; }
     .time-col { color: var(--muted); font-size: 13px; white-space: nowrap; }
     .history-header {
@@ -138,9 +138,9 @@
 </head>
 <body>
   <div class="container">
-    <h1>Scanner Nến 1D Hôm Trước: Con Xoay, Dragonfly & Doji</h1>
+    <h1>Scanner Nến 1D Hôm Trước: Con Xoay, Dragonfly & Pivot S</h1>
     <div class="sub">
-      Ưu tiên 1: <strong>Con xoay</strong> (2 râu cân bằng + Mở/Đóng sát nhau nhất) &rarr; Ưu tiên 2: <strong>Dragonfly Doji</strong> (Mở/Đóng sát nhau nhất).
+      Ưu tiên 1: <strong>Con xoay</strong> (2 râu cân bằng + Mở/Đóng sát nhau) &rarr; Ưu tiên 2: <strong>Dragonfly Doji</strong> (Mở/Đóng sát nhau) &rarr; kết hợp <strong>sát vùng hỗ trợ S (Standard Pivot)</strong>.
     </div>
 
     <div class="controls">
@@ -157,10 +157,16 @@
       <div class="field">
         <label for="sortMode">Sắp xếp ưu tiên</label>
         <select id="sortMode" onchange="resortCurrentResults()">
-          <option value="PRIORITY_DEFAULT" selected>Con xoay (cân râu + sát giá) &rarr; Dragonfly</option>
+          <option value="PRIORITY_WITH_S" selected>Ưu tiên mẫu + Sát hỗ trợ S nhất</option>
+          <option value="CLOSEST_S_FIRST">Sát vùng hỗ trợ S nhất (toàn bộ)</option>
+          <option value="PRIORITY_DEFAULT">Con xoay (cân râu + sát giá) &rarr; Dragonfly</option>
           <option value="BODY_RATIO">Thân / Biên độ nhỏ nhất</option>
           <option value="PRICE_DIFF">Chênh lệch Mở-Đóng nhỏ nhất</option>
         </select>
+      </div>
+      <div class="field">
+        <label for="maxDistS">Lọc khoảng cách S tối đa (%)</label>
+        <input id="maxDistS" type="number" step="0.5" min="0" max="100" value="0" title="0 = không giới hạn, >0 = chỉ lấy cặp cách S1/S2/S3 trong ngưỡng %" onchange="runScanIfActive()" />
       </div>
       <div class="field">
         <label for="dojiMax">Thân Doji/Dragon tối đa (%)</label>
@@ -193,16 +199,17 @@
           <tr>
             <th>Cặp</th>
             <th>Mẫu nến</th>
+            <th>S gần nhất (Pivot)</th>
+            <th>Khoảng cách S</th>
             <th>Thân / Biên độ</th>
             <th>Râu Trên / Dưới</th>
             <th>Lệch Mở-Đóng</th>
             <th>Mở / Đóng (1D)</th>
-            <th>Cao / Thấp (1D)</th>
             <th>Biểu đồ</th>
           </tr>
         </thead>
         <tbody id="resultBody">
-          <tr><td colspan="8" class="empty">Nhấn "Bắt đầu quét" để phân tích nến 1D ngày hôm trước...</td></tr>
+          <tr><td colspan="9" class="empty">Nhấn "Bắt đầu quét" để phân tích nến 1D ngày hôm trước & Pivot S...</td></tr>
         </tbody>
       </table>
     </div>
@@ -220,12 +227,13 @@
             <th>Ngày nến</th>
             <th>Cặp</th>
             <th>Mẫu nến</th>
+            <th>S gần nhất</th>
             <th>Thân nến</th>
             <th>Biểu đồ</th>
           </tr>
         </thead>
         <tbody id="historyBody">
-          <tr><td colspan="6" class="empty">Chưa có bản ghi nào trong lịch sử.</td></tr>
+          <tr><td colspan="7" class="empty">Chưa có bản ghi nào trong lịch sử.</td></tr>
         </tbody>
       </table>
     </div>
@@ -234,7 +242,7 @@
   <script>
     const TICKER_24H_API = "https://api.binance.com/api/v3/ticker/24hr";
     const KLINES_API = "https://api.binance.com/api/v3/klines";
-    const STORAGE_KEY = "binance_1d_spin_dragon_history_v1";
+    const STORAGE_KEY = "binance_1d_spin_dragon_pivot_s_v1";
 
     let timer = null;
     let isRunning = false;
@@ -271,10 +279,10 @@
       return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
     }
 
-    function formatPriceDiff(diff) {
-      if (diff >= 10) return diff.toFixed(2);
-      if (diff >= 0.1) return diff.toFixed(4);
-      return diff.toPrecision(4);
+    function formatPrice(val) {
+      if (val >= 10) return val.toFixed(2);
+      if (val >= 0.1) return val.toFixed(4);
+      return val.toPrecision(4);
     }
 
     function getPatternRank(pattern) {
@@ -289,16 +297,82 @@
       return `<span class="tag-doji">DOJI</span>`;
     }
 
+    function calcStandardPivotS(high, low, close, currentPrice) {
+      const p = (high + low + close) / 3;
+      const s1 = 2 * p - high;
+      const s2 = p - (high - low);
+      const s3 = low - 2 * (high - p);
+
+      const candidates = [
+        { label: "S1", price: s1 },
+        { label: "S2", price: s2 },
+        { label: "S3", price: s3 }
+      ].filter(item => item.price > 0);
+
+      const refPrice = currentPrice > 0 ? currentPrice : close;
+      let nearest = candidates[0] || { label: "S1", price: s1 };
+      let minDistPct = Infinity;
+
+      for (const c of candidates) {
+        const distPct = (Math.abs(refPrice - c.price) / refPrice) * 100;
+        if (distPct < minDistPct) {
+          minDistPct = distPct;
+          nearest = c;
+        }
+      }
+
+      return {
+        p,
+        s1,
+        s2,
+        s3,
+        nearestSLabel: nearest.label,
+        nearestSPrice: nearest.price,
+        nearestSDistPct: Number.isFinite(minDistPct) ? minDistPct : 999,
+        currentPrice: refPrice
+      };
+    }
+
     function sortMatches(list, mode) {
       const arr = [...list];
       arr.sort((a, b) => {
+        if (mode === "CLOSEST_S_FIRST") {
+          if (Math.abs(a.nearestSDistPct - b.nearestSDistPct) > 0.001) {
+            return a.nearestSDistPct - b.nearestSDistPct;
+          }
+          return getPatternRank(a.pattern) - getPatternRank(b.pattern);
+        }
+
+        if (mode === "PRIORITY_WITH_S") {
+          const rankA = getPatternRank(a.pattern);
+          const rankB = getPatternRank(b.pattern);
+          if (rankA !== rankB) return rankA - rankB;
+
+          if (a.pattern === "SPINNING_TOP") {
+            // Con xoay: cân bằng 2 râu + thân nhỏ + sát vùng S
+            const scoreA = a.shadowImbalance + a.bodyRatio * 1.5 + a.nearestSDistPct * 2.5;
+            const scoreB = b.shadowImbalance + b.bodyRatio * 1.5 + b.nearestSDistPct * 2.5;
+            if (Math.abs(scoreA - scoreB) > 0.01) return scoreA - scoreB;
+            return a.nearestSDistPct - b.nearestSDistPct;
+          }
+
+          if (a.pattern === "DRAGONFLY") {
+            // Dragonfly: mở/đóng gần nhau nhất + ưu tiên sát vùng S
+            const scoreA = a.bodyRatio * 1.5 + a.nearestSDistPct * 2.5;
+            const scoreB = b.bodyRatio * 1.5 + b.nearestSDistPct * 2.5;
+            if (Math.abs(scoreA - scoreB) > 0.01) return scoreA - scoreB;
+            return a.nearestSDistPct - b.nearestSDistPct;
+          }
+
+          return a.nearestSDistPct - b.nearestSDistPct;
+        }
+
         if (mode === "PRIORITY_DEFAULT") {
           const rankA = getPatternRank(a.pattern);
           const rankB = getPatternRank(b.pattern);
           if (rankA !== rankB) return rankA - rankB;
 
           if (a.pattern === "SPINNING_TOP") {
-            // Ưu tiên Con xoay có râu trên & dưới gần bằng nhau nhất + mở/đóng gần nhau nhất
             const scoreA = a.shadowImbalance + a.bodyRatio * 1.5;
             const scoreB = b.shadowImbalance + b.bodyRatio * 1.5;
             if (Math.abs(scoreA - scoreB) > 0.01) return scoreA - scoreB;
@@ -306,7 +380,6 @@
           }
 
           if (a.pattern === "DRAGONFLY") {
-            // Kế đến Dragonfly: ưu tiên giá mở cửa và đóng cửa gần nhau nhất
             if (Math.abs(a.bodyRatio - b.bodyRatio) > 0.01) return a.bodyRatio - b.bodyRatio;
             return a.bodyDiffPct - b.bodyDiffPct;
           }
@@ -318,7 +391,6 @@
           return a.bodyDiffPct - b.bodyDiffPct;
         }
 
-        // BODY_RATIO
         return a.bodyRatio - b.bodyRatio;
       });
       return arr;
@@ -329,7 +401,7 @@
       const topN = Math.min(350, Math.max(10, Number(document.getElementById("topN").value) || 120));
 
       if (!matches.length) {
-        tbody.innerHTML = `<tr><td colspan="8" class="empty">Không tìm thấy cặp nào khớp điều kiện nến hôm trước trong Top ${topN}.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="9" class="empty">Không tìm thấy cặp nào khớp điều kiện nến hôm trước / Pivot S trong Top ${topN}.</td></tr>`;
         return;
       }
 
@@ -337,15 +409,17 @@
         const base = item.symbol.replace("USDT", "");
         const dirClass = item.close >= item.open ? "up" : "down";
         const badge = getPatternBadge(item.pattern);
+        const nearClass = item.nearestSDistPct <= 1.5 ? "near-s" : "";
         return `
           <tr>
             <td><strong>${item.symbol}</strong></td>
             <td>${badge}</td>
+            <td><strong>${item.nearestSLabel}</strong>: ${formatPrice(item.nearestSPrice)} <span class="muted">(giá ${formatPrice(item.currentPrice)})</span></td>
+            <td class="${nearClass}">${item.nearestSDistPct.toFixed(2)}%</td>
             <td>${item.bodyRatio.toFixed(1)}%</td>
             <td>${item.upperRatio.toFixed(0)}% / ${item.lowerRatio.toFixed(0)}% <span class="muted">(lệch ${item.shadowImbalance.toFixed(0)}%)</span></td>
-            <td>${formatPriceDiff(item.bodyDiff)} <span class="muted">(${item.bodyDiffPct.toFixed(2)}%)</span></td>
+            <td>${formatPrice(item.bodyDiff)} <span class="muted">(${item.bodyDiffPct.toFixed(2)}%)</span></td>
             <td class="${dirClass}">${item.open} / ${item.close}</td>
-            <td>${item.high} / ${item.low}</td>
             <td><a href="https://www.binance.com/vi/trade/${base}_USDT" target="_blank">Spot</a></td>
           </tr>
         `;
@@ -370,19 +444,21 @@
       document.getElementById("historyTitle").textContent = `Lịch sử báo (${historyList.length})`;
 
       if (!historyList.length) {
-        tbody.innerHTML = `<tr><td colspan="6" class="empty">Chưa có bản ghi nào trong lịch sử.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="empty">Chưa có bản ghi nào trong lịch sử.</td></tr>`;
         return;
       }
 
       tbody.innerHTML = historyList.map(item => {
         const base = item.symbol.replace("USDT", "");
         const badge = getPatternBadge(item.pattern);
+        const sInfo = item.nearestSLabel ? `${item.nearestSLabel} (${Number(item.nearestSDistPct).toFixed(2)}%)` : "--";
         return `
           <tr>
             <td class="time-col">${item.alertTime}</td>
             <td class="time-col">${item.candleDate}</td>
             <td><strong>${item.symbol}</strong></td>
             <td>${badge}</td>
+            <td>${sInfo}</td>
             <td>${Number(item.bodyRatio).toFixed(1)}%</td>
             <td><a href="https://www.binance.com/vi/trade/${base}_USDT" target="_blank">Mở Spot</a></td>
           </tr>
@@ -403,6 +479,8 @@
             candleDate: m.candleDate,
             symbol: m.symbol,
             pattern: m.pattern,
+            nearestSLabel: m.nearestSLabel,
+            nearestSDistPct: m.nearestSDistPct,
             bodyRatio: m.bodyRatio
           });
           added++;
@@ -473,7 +551,7 @@
       }
     }
 
-    function classifyPrevCandle(kline, dojiMax, spinMax) {
+    function classifyPrevCandle(kline, dojiMax, spinMax, currentPrice) {
       const openTime = Number(kline[0]);
       const open = parseFloat(kline[1]);
       const high = parseFloat(kline[2]);
@@ -492,6 +570,7 @@
       const upperRatio = (upperShadow / range) * 100;
       const lowerRatio = (lowerShadow / range) * 100;
       const shadowImbalance = Math.abs(upperRatio - lowerRatio);
+      const pivotS = calcStandardPivotS(high, low, close, currentPrice);
 
       const baseData = {
         bodyRatio,
@@ -504,10 +583,11 @@
         close,
         high,
         low,
-        candleDate: formatCandleDate(openTime)
+        candleDate: formatCandleDate(openTime),
+        ...pivotS
       };
 
-      // 1. Dragonfly Doji: thân rất nhỏ, râu dưới dài (>= 55%), râu trên rất ngắn (<= 12%)
+      // 1. Dragonfly Doji: thân nhỏ, râu dưới dài (>= 55%), râu trên rất ngắn (<= 12%)
       if (bodyRatio <= dojiMax && lowerRatio >= 55 && upperRatio <= 12) {
         return { pattern: "DRAGONFLY", ...baseData };
       }
@@ -517,7 +597,7 @@
         return { pattern: "SPINNING_TOP", ...baseData };
       }
 
-      // 3. Doji thường (các trường hợp thân <= dojiMax còn lại)
+      // 3. Doji thường
       if (bodyRatio <= dojiMax) {
         return { pattern: "DOJI", ...baseData };
       }
@@ -555,6 +635,7 @@
     async function runScan() {
       const filterMode = document.getElementById("patternFilter").value;
       const sortMode = document.getElementById("sortMode").value;
+      const maxDistS = Math.max(0, Number(document.getElementById("maxDistS").value) || 0);
       const dojiMax = Number(document.getElementById("dojiMax").value) || 10;
       const spinMax = Number(document.getElementById("spinMax").value) || 30;
       const topN = Math.min(350, Math.max(10, Number(document.getElementById("topN").value) || 120));
@@ -562,18 +643,22 @@
       const statusEl = document.getElementById("statusText");
 
       try {
-        statusEl.textContent = "Trạng thái: Đang lấy danh sách cặp USDT...";
+        statusEl.textContent = "Trạng thái: Đang lấy danh sách cặp USDT & giá hiện tại...";
         const tickerRes = await fetch(TICKER_24H_API);
         if (!tickerRes.ok) throw new Error("Không tải được danh sách ticker");
         const tickers = await tickerRes.json();
 
+        const priceMap = new Map();
         const usdtSymbols = tickers
           .filter(t => t.symbol && t.symbol.endsWith("USDT") && !t.symbol.includes("UP") && !t.symbol.includes("DOWN"))
           .sort((a, b) => parseFloat(b.quoteVolume || 0) - parseFloat(a.quoteVolume || 0))
           .slice(0, topN)
-          .map(t => t.symbol);
+          .map(t => {
+            priceMap.set(t.symbol, parseFloat(t.lastPrice || 0));
+            return t.symbol;
+          });
 
-        statusEl.textContent = `Trạng thái: Đang quét nến 1D của ${usdtSymbols.length} cặp...`;
+        statusEl.textContent = `Trạng thái: Đang quét nến 1D & Pivot S của ${usdtSymbols.length} cặp...`;
 
         const found = await fetchWithConcurrency(usdtSymbols, async (symbol) => {
           const url = `${KLINES_API}?symbol=${symbol}&interval=1d&limit=3`;
@@ -583,9 +668,11 @@
           if (!Array.isArray(klines) || klines.length < 2) return null;
 
           const prevKline = klines[klines.length - 2];
-          const info = classifyPrevCandle(prevKline, dojiMax, spinMax);
+          const currentPrice = priceMap.get(symbol) || 0;
+          const info = classifyPrevCandle(prevKline, dojiMax, spinMax, currentPrice);
           if (!info) return null;
           if (!matchFilter(info.pattern, filterMode)) return null;
+          if (maxDistS > 0 && info.nearestSDistPct > maxDistS) return null;
 
           return { symbol, ...info };
         }, 8);
