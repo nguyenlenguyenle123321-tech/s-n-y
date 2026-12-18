@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Binance Scanner - Nến 1D Hôm Trước: Con Xoay, Dragonfly & Pivot S</title>
+  <title>Binance Scanner - Nến 1D Hôm Trước: Con Xoay Chuẩn, Pivot S & Dragonfly</title>
   <style>
     :root {
       --bg: #0b0e11;
@@ -49,7 +49,7 @@
       font-size: 14px;
     }
     input { width: 105px; }
-    select { width: 255px; }
+    select { width: 320px; }
     button {
       padding: 9px 15px;
       border: none;
@@ -101,6 +101,16 @@
       font-weight: 700;
       font-size: 12px;
     }
+    .tag-spin-perfect {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 4px;
+      background: rgba(252, 213, 53, 0.28);
+      color: #ffe066;
+      border: 1px solid rgba(252, 213, 53, 0.65);
+      font-weight: 700;
+      font-size: 12px;
+    }
     .tag-dragon {
       display: inline-block;
       padding: 3px 8px;
@@ -138,9 +148,9 @@
 </head>
 <body>
   <div class="container">
-    <h1>Scanner Nến 1D Hôm Trước: Con Xoay, Dragonfly & Pivot S</h1>
+    <h1>Scanner Nến 1D Hôm Trước: Con Xoay Chuẩn, Pivot S & Dragonfly</h1>
     <div class="sub">
-      Ưu tiên 1: <strong>Con xoay</strong> (2 râu cân bằng + Mở/Đóng sát nhau) &rarr; Ưu tiên 2: <strong>Dragonfly Doji</strong> (Mở/Đóng sát nhau) &rarr; kết hợp <strong>sát vùng hỗ trợ S (Standard Pivot)</strong>.
+      Ưu tiên 1: <strong>Spinning Top (Mở ≈ Đóng & Râu trên ≈ Râu dưới)</strong> &rarr; Ưu tiên 2: <strong>Gần S (Standard Pivot Point)</strong> &rarr; sau đó tới <strong>Dragonfly Doji / Doji</strong>.
     </div>
 
     <div class="controls">
@@ -157,9 +167,9 @@
       <div class="field">
         <label for="sortMode">Sắp xếp ưu tiên</label>
         <select id="sortMode" onchange="resortCurrentResults()">
-          <option value="PRIORITY_WITH_S" selected>Ưu tiên mẫu + Sát hỗ trợ S nhất</option>
+          <option value="PRIORITY_WITH_S" selected>Con xoay (Mở = Đóng, Râu trên = Râu dưới) &rarr; Gần S (Pivot)</option>
+          <option value="PRIORITY_DEFAULT">Chỉ ưu tiên Con xoay chuẩn &rarr; Dragonfly</option>
           <option value="CLOSEST_S_FIRST">Sát vùng hỗ trợ S nhất (toàn bộ)</option>
-          <option value="PRIORITY_DEFAULT">Con xoay (cân râu + sát giá) &rarr; Dragonfly</option>
           <option value="BODY_RATIO">Thân / Biên độ nhỏ nhất</option>
           <option value="PRICE_DIFF">Chênh lệch Mở-Đóng nhỏ nhất</option>
         </select>
@@ -285,14 +295,26 @@
       return val.toPrecision(4);
     }
 
+    function isPerfectSpinningTop(item) {
+      return item && item.pattern === "SPINNING_TOP" && item.bodyRatio <= 5 && item.shadowImbalance <= 10;
+    }
+
+    function getSpinPerfectionScore(item) {
+      // Điểm càng thấp càng chuẩn: ưu tiên hàng đầu Mở ≈ Đóng, Râu trên ≈ Râu dưới
+      return (item.bodyRatio * 3.0) + (item.shadowImbalance * 2.5) + (item.bodyDiffPct * 5.0);
+    }
+
     function getPatternRank(pattern) {
       if (pattern === "SPINNING_TOP") return 1;
       if (pattern === "DRAGONFLY") return 2;
       return 3; // DOJI
     }
 
-    function getPatternBadge(pattern) {
-      if (pattern === "SPINNING_TOP") return `<span class="tag-spin">CON XOAY</span>`;
+    function getPatternBadge(pattern, isPerfect = false) {
+      if (pattern === "SPINNING_TOP") {
+        if (isPerfect) return `<span class="tag-spin-perfect">CON XOAY (CHUẨN)</span>`;
+        return `<span class="tag-spin">CON XOAY</span>`;
+      }
       if (pattern === "DRAGONFLY") return `<span class="tag-dragon">DRAGONFLY</span>`;
       return `<span class="tag-doji">DOJI</span>`;
     }
@@ -344,27 +366,31 @@
         }
 
         if (mode === "PRIORITY_WITH_S") {
+          // 1. Ưu tiên hàng đầu: Nhóm Con xoay (Spinning Top) -> Dragonfly -> Doji
           const rankA = getPatternRank(a.pattern);
           const rankB = getPatternRank(b.pattern);
           if (rankA !== rankB) return rankA - rankB;
 
           if (a.pattern === "SPINNING_TOP") {
-            // Con xoay: cân bằng 2 râu + thân nhỏ + sát vùng S
-            const scoreA = a.shadowImbalance + a.bodyRatio * 1.5 + a.nearestSDistPct * 2.5;
-            const scoreB = b.shadowImbalance + b.bodyRatio * 1.5 + b.nearestSDistPct * 2.5;
+            // 1a. Đưa các nến Con xoay (CHUẨN) lên trước tiên
+            const perfA = isPerfectSpinningTop(a) ? 0 : 1;
+            const perfB = isPerfectSpinningTop(b) ? 0 : 1;
+            if (perfA !== perfB) return perfA - perfB;
+
+            // 1b. Xếp theo độ chuẩn Mở = Đóng & Râu trên = Râu dưới
+            const scoreA = getSpinPerfectionScore(a);
+            const scoreB = getSpinPerfectionScore(b);
             if (Math.abs(scoreA - scoreB) > 0.01) return scoreA - scoreB;
+
+            // 2. Sau ưu tiên độ chuẩn nến -> ưu tiên gần S nhất trong Standard Pivot Point
             return a.nearestSDistPct - b.nearestSDistPct;
           }
 
-          if (a.pattern === "DRAGONFLY") {
-            // Dragonfly: mở/đóng gần nhau nhất + ưu tiên sát vùng S
-            const scoreA = a.bodyRatio * 1.5 + a.nearestSDistPct * 2.5;
-            const scoreB = b.bodyRatio * 1.5 + b.nearestSDistPct * 2.5;
-            if (Math.abs(scoreA - scoreB) > 0.01) return scoreA - scoreB;
+          // Đối với Dragonfly / Doji: ưu tiên gần S nhất
+          if (Math.abs(a.nearestSDistPct - b.nearestSDistPct) > 0.001) {
             return a.nearestSDistPct - b.nearestSDistPct;
           }
-
-          return a.nearestSDistPct - b.nearestSDistPct;
+          return a.bodyRatio - b.bodyRatio;
         }
 
         if (mode === "PRIORITY_DEFAULT") {
@@ -373,8 +399,12 @@
           if (rankA !== rankB) return rankA - rankB;
 
           if (a.pattern === "SPINNING_TOP") {
-            const scoreA = a.shadowImbalance + a.bodyRatio * 1.5;
-            const scoreB = b.shadowImbalance + b.bodyRatio * 1.5;
+            const perfA = isPerfectSpinningTop(a) ? 0 : 1;
+            const perfB = isPerfectSpinningTop(b) ? 0 : 1;
+            if (perfA !== perfB) return perfA - perfB;
+
+            const scoreA = getSpinPerfectionScore(a);
+            const scoreB = getSpinPerfectionScore(b);
             if (Math.abs(scoreA - scoreB) > 0.01) return scoreA - scoreB;
             return a.bodyDiffPct - b.bodyDiffPct;
           }
@@ -408,7 +438,7 @@
       tbody.innerHTML = matches.map(item => {
         const base = item.symbol.replace("USDT", "");
         const dirClass = item.close >= item.open ? "up" : "down";
-        const badge = getPatternBadge(item.pattern);
+        const badge = getPatternBadge(item.pattern, isPerfectSpinningTop(item));
         const nearClass = item.nearestSDistPct <= 1.5 ? "near-s" : "";
         return `
           <tr>
@@ -450,7 +480,7 @@
 
       tbody.innerHTML = historyList.map(item => {
         const base = item.symbol.replace("USDT", "");
-        const badge = getPatternBadge(item.pattern);
+        const badge = getPatternBadge(item.pattern, item.isPerfect);
         const sInfo = item.nearestSLabel ? `${item.nearestSLabel} (${Number(item.nearestSDistPct).toFixed(2)}%)` : "--";
         return `
           <tr>
@@ -479,6 +509,7 @@
             candleDate: m.candleDate,
             symbol: m.symbol,
             pattern: m.pattern,
+            isPerfect: isPerfectSpinningTop(m),
             nearestSLabel: m.nearestSLabel,
             nearestSDistPct: m.nearestSDistPct,
             bodyRatio: m.bodyRatio
