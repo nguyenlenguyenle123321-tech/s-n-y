@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Binance Scanner - Nến 1D Hôm Trước: Con Xoay Chuẩn, Pivot S & Dragonfly</title>
+  <title>Binance Futures Scanner - Nến 1D Hôm Trước: Con Xoay Chuẩn, Pivot S & Dragonfly</title>
   <style>
     :root {
       --bg: #0b0e11;
@@ -148,9 +148,9 @@
 </head>
 <body>
   <div class="container">
-    <h1>Scanner Nến 1D Hôm Trước: Con Xoay Chuẩn, Pivot S & Dragonfly</h1>
+    <h1>Futures Scanner Nến 1D Hôm Trước: Con Xoay Chuẩn, Pivot S & Dragonfly</h1>
     <div class="sub">
-      Ưu tiên 1: <strong>Spinning Top (Mở ≈ Đóng & Râu trên ≈ Râu dưới)</strong> &rarr; Ưu tiên 2: <strong>Gần S (Standard Pivot Point)</strong> &rarr; sau đó tới <strong>Dragonfly Doji / Doji</strong>.
+      Quét toàn bộ Binance USDT-M Futures (bao gồm coin không có Spot). Ưu tiên 1: <strong>Spinning Top (Mở ≈ Đóng & Râu trên ≈ Râu dưới)</strong> &rarr; Ưu tiên 2: <strong>Gần S (Standard Pivot Point)</strong> &rarr; <strong>Dragonfly Doji / Doji</strong>.
     </div>
 
     <div class="controls">
@@ -188,7 +188,7 @@
       </div>
       <div class="field">
         <label for="topN">Số coin quét (Top Vol)</label>
-        <input id="topN" type="number" step="10" min="10" max="350" value="120" />
+        <input id="topN" type="number" step="10" min="10" max="500" value="120" />
       </div>
       <div class="field">
         <label for="interval">Quét lại (phút)</label>
@@ -207,7 +207,7 @@
       <table>
         <thead>
           <tr>
-            <th>Cặp</th>
+            <th>Cặp Futures</th>
             <th>Mẫu nến</th>
             <th>S gần nhất (Pivot)</th>
             <th>Khoảng cách S</th>
@@ -219,7 +219,7 @@
           </tr>
         </thead>
         <tbody id="resultBody">
-          <tr><td colspan="9" class="empty">Nhấn "Bắt đầu quét" để phân tích nến 1D ngày hôm trước & Pivot S...</td></tr>
+          <tr><td colspan="9" class="empty">Nhấn "Bắt đầu quét" để phân tích nến 1D Futures ngày hôm trước & Pivot S...</td></tr>
         </tbody>
       </table>
     </div>
@@ -235,7 +235,7 @@
           <tr>
             <th>Thời gian báo</th>
             <th>Ngày nến</th>
-            <th>Cặp</th>
+            <th>Cặp Futures</th>
             <th>Mẫu nến</th>
             <th>S gần nhất</th>
             <th>Thân nến</th>
@@ -250,9 +250,10 @@
   </div>
 
   <script>
-    const TICKER_24H_API = "https://api.binance.com/api/v3/ticker/24hr";
-    const KLINES_API = "https://api.binance.com/api/v3/klines";
-    const STORAGE_KEY = "binance_1d_spin_dragon_pivot_s_v1";
+    const FUTURES_EXCHANGE_INFO_API = "https://fapi.binance.com/fapi/v1/exchangeInfo";
+    const FUTURES_TICKER_24H_API = "https://fapi.binance.com/fapi/v1/ticker/24hr";
+    const FUTURES_KLINES_API = "https://fapi.binance.com/fapi/v1/klines";
+    const STORAGE_KEY = "binance_futures_1d_spin_dragon_pivot_s_v1";
 
     let timer = null;
     let isRunning = false;
@@ -300,14 +301,13 @@
     }
 
     function getSpinPerfectionScore(item) {
-      // Điểm càng thấp càng chuẩn: ưu tiên hàng đầu Mở ≈ Đóng, Râu trên ≈ Râu dưới
       return (item.bodyRatio * 3.0) + (item.shadowImbalance * 2.5) + (item.bodyDiffPct * 5.0);
     }
 
     function getPatternRank(pattern) {
       if (pattern === "SPINNING_TOP") return 1;
       if (pattern === "DRAGONFLY") return 2;
-      return 3; // DOJI
+      return 3;
     }
 
     function getPatternBadge(pattern, isPerfect = false) {
@@ -366,27 +366,22 @@
         }
 
         if (mode === "PRIORITY_WITH_S") {
-          // 1. Ưu tiên hàng đầu: Nhóm Con xoay (Spinning Top) -> Dragonfly -> Doji
           const rankA = getPatternRank(a.pattern);
           const rankB = getPatternRank(b.pattern);
           if (rankA !== rankB) return rankA - rankB;
 
           if (a.pattern === "SPINNING_TOP") {
-            // 1a. Đưa các nến Con xoay (CHUẨN) lên trước tiên
             const perfA = isPerfectSpinningTop(a) ? 0 : 1;
             const perfB = isPerfectSpinningTop(b) ? 0 : 1;
             if (perfA !== perfB) return perfA - perfB;
 
-            // 1b. Xếp theo độ chuẩn Mở = Đóng & Râu trên = Râu dưới
             const scoreA = getSpinPerfectionScore(a);
             const scoreB = getSpinPerfectionScore(b);
             if (Math.abs(scoreA - scoreB) > 0.01) return scoreA - scoreB;
 
-            // 2. Sau ưu tiên độ chuẩn nến -> ưu tiên gần S nhất trong Standard Pivot Point
             return a.nearestSDistPct - b.nearestSDistPct;
           }
 
-          // Đối với Dragonfly / Doji: ưu tiên gần S nhất
           if (Math.abs(a.nearestSDistPct - b.nearestSDistPct) > 0.001) {
             return a.nearestSDistPct - b.nearestSDistPct;
           }
@@ -428,15 +423,14 @@
 
     function renderResultTable(matches) {
       const tbody = document.getElementById("resultBody");
-      const topN = Math.min(350, Math.max(10, Number(document.getElementById("topN").value) || 120));
+      const topN = Math.min(500, Math.max(10, Number(document.getElementById("topN").value) || 120));
 
       if (!matches.length) {
-        tbody.innerHTML = `<tr><td colspan="9" class="empty">Không tìm thấy cặp nào khớp điều kiện nến hôm trước / Pivot S trong Top ${topN}.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="9" class="empty">Không tìm thấy cặp Futures nào khớp điều kiện nến hôm trước / Pivot S trong Top ${topN}.</td></tr>`;
         return;
       }
 
       tbody.innerHTML = matches.map(item => {
-        const base = item.symbol.replace("USDT", "");
         const dirClass = item.close >= item.open ? "up" : "down";
         const badge = getPatternBadge(item.pattern, isPerfectSpinningTop(item));
         const nearClass = item.nearestSDistPct <= 1.5 ? "near-s" : "";
@@ -450,7 +444,7 @@
             <td>${item.upperRatio.toFixed(0)}% / ${item.lowerRatio.toFixed(0)}% <span class="muted">(lệch ${item.shadowImbalance.toFixed(0)}%)</span></td>
             <td>${formatPrice(item.bodyDiff)} <span class="muted">(${item.bodyDiffPct.toFixed(2)}%)</span></td>
             <td class="${dirClass}">${item.open} / ${item.close}</td>
-            <td><a href="https://www.binance.com/vi/trade/${base}_USDT" target="_blank">Spot</a></td>
+            <td><a href="https://www.binance.com/vi/futures/${item.symbol}" target="_blank" rel="noopener">Futures</a></td>
           </tr>
         `;
       }).join("");
@@ -479,7 +473,6 @@
       }
 
       tbody.innerHTML = historyList.map(item => {
-        const base = item.symbol.replace("USDT", "");
         const badge = getPatternBadge(item.pattern, item.isPerfect);
         const sInfo = item.nearestSLabel ? `${item.nearestSLabel} (${Number(item.nearestSDistPct).toFixed(2)}%)` : "--";
         return `
@@ -490,18 +483,18 @@
             <td>${badge}</td>
             <td>${sInfo}</td>
             <td>${Number(item.bodyRatio).toFixed(1)}%</td>
-            <td><a href="https://www.binance.com/vi/trade/${base}_USDT" target="_blank">Mở Spot</a></td>
+            <td><a href="https://www.binance.com/vi/futures/${item.symbol}" target="_blank" rel="noopener">Mở Futures</a></td>
           </tr>
         `;
       }).join("");
     }
 
     function recordNewMatches(matches) {
-      const existingKeys = new Set(historyList.map(x => `${x.candleDate}|${x.symbol}|${x.pattern}`));
+      const existingKeys = new Set(historyList.map(x => `${x.candleDate}|${x.symbol}|${x.pattern}|FUTURES`));
       let added = 0;
 
       for (const m of matches) {
-        const key = `${m.candleDate}|${m.symbol}|${m.pattern}`;
+        const key = `${m.candleDate}|${m.symbol}|${m.pattern}|FUTURES`;
         if (!existingKeys.has(key)) {
           existingKeys.add(key);
           historyList.unshift({
@@ -618,17 +611,14 @@
         ...pivotS
       };
 
-      // 1. Dragonfly Doji: thân nhỏ, râu dưới dài (>= 55%), râu trên rất ngắn (<= 12%)
       if (bodyRatio <= dojiMax && lowerRatio >= 55 && upperRatio <= 12) {
         return { pattern: "DRAGONFLY", ...baseData };
       }
 
-      // 2. Con xoay (Spinning Top): thân nhỏ (<= spinMax), cả 2 râu đều rõ (>= 18%)
       if (bodyRatio <= spinMax && upperRatio >= 18 && lowerRatio >= 18) {
         return { pattern: "SPINNING_TOP", ...baseData };
       }
 
-      // 3. Doji thường
       if (bodyRatio <= dojiMax) {
         return { pattern: "DOJI", ...baseData };
       }
@@ -663,25 +653,48 @@
       return results;
     }
 
+    async function getPerpetualUsdtSet() {
+      try {
+        const res = await fetch(FUTURES_EXCHANGE_INFO_API);
+        if (!res.ok) return null;
+        const info = await res.json();
+        if (!info || !Array.isArray(info.symbols)) return null;
+        return new Set(
+          info.symbols
+            .filter(s => s.contractType === "PERPETUAL" && s.quoteAsset === "USDT" && s.status === "TRADING")
+            .map(s => s.symbol)
+        );
+      } catch {
+        return null;
+      }
+    }
+
     async function runScan() {
       const filterMode = document.getElementById("patternFilter").value;
       const sortMode = document.getElementById("sortMode").value;
       const maxDistS = Math.max(0, Number(document.getElementById("maxDistS").value) || 0);
       const dojiMax = Number(document.getElementById("dojiMax").value) || 10;
       const spinMax = Number(document.getElementById("spinMax").value) || 30;
-      const topN = Math.min(350, Math.max(10, Number(document.getElementById("topN").value) || 120));
+      const topN = Math.min(500, Math.max(10, Number(document.getElementById("topN").value) || 120));
 
       const statusEl = document.getElementById("statusText");
 
       try {
-        statusEl.textContent = "Trạng thái: Đang lấy danh sách cặp USDT & giá hiện tại...";
-        const tickerRes = await fetch(TICKER_24H_API);
-        if (!tickerRes.ok) throw new Error("Không tải được danh sách ticker");
+        statusEl.textContent = "Trạng thái: Đang lấy danh sách Futures USDT-M & giá hiện tại...";
+        const [perpSet, tickerRes] = await Promise.all([
+          getPerpetualUsdtSet(),
+          fetch(FUTURES_TICKER_24H_API)
+        ]);
+        if (!tickerRes.ok) throw new Error("Không tải được danh sách ticker Futures");
         const tickers = await tickerRes.json();
 
         const priceMap = new Map();
         const usdtSymbols = tickers
-          .filter(t => t.symbol && t.symbol.endsWith("USDT") && !t.symbol.includes("UP") && !t.symbol.includes("DOWN"))
+          .filter(t => {
+            if (!t.symbol || !t.symbol.endsWith("USDT")) return false;
+            if (perpSet) return perpSet.has(t.symbol);
+            return !t.symbol.includes("_");
+          })
           .sort((a, b) => parseFloat(b.quoteVolume || 0) - parseFloat(a.quoteVolume || 0))
           .slice(0, topN)
           .map(t => {
@@ -689,10 +702,10 @@
             return t.symbol;
           });
 
-        statusEl.textContent = `Trạng thái: Đang quét nến 1D & Pivot S của ${usdtSymbols.length} cặp...`;
+        statusEl.textContent = `Trạng thái: Đang quét nến 1D & Pivot S của ${usdtSymbols.length} cặp Futures...`;
 
         const found = await fetchWithConcurrency(usdtSymbols, async (symbol) => {
-          const url = `${KLINES_API}?symbol=${symbol}&interval=1d&limit=3`;
+          const url = `${FUTURES_KLINES_API}?symbol=${symbol}&interval=1d&limit=3`;
           const r = await fetch(url);
           if (!r.ok) return null;
           const klines = await r.json();
@@ -715,7 +728,7 @@
 
         renderResultTable(latestMatches);
 
-        statusEl.textContent = `Trạng thái: Hoàn tất (Tìm thấy ${latestMatches.length} cặp, mới lưu ${newlyRecorded} bản ghi)`;
+        statusEl.textContent = `Trạng thái: Hoàn tất (Futures: ${latestMatches.length} cặp, mới lưu ${newlyRecorded} bản ghi)`;
         document.getElementById("lastUpdate").textContent = "Cập nhật lần cuối: " + new Date().toLocaleTimeString();
       } catch (err) {
         statusEl.textContent = "Lỗi: " + err.message;
@@ -726,3 +739,4 @@
   </script>
 </body>
 </html>
+
